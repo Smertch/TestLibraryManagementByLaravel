@@ -1,0 +1,52 @@
+image: php:8.5-cli
+
+stages:
+  - build
+  - lint
+  - analyze
+
+variables:
+  COMPOSER_CACHE_DIR: "$CI_PROJECT_DIR/.composer-cache"
+
+default:
+  cache:
+    key:
+      files:
+        - composer.lock
+    paths:
+      - .composer-cache/
+      - vendor/
+
+.setup_php_env: &setup_php_env
+  before_script:
+    - apt-get update -yqq
+    - apt-get install -yqq git unzip libzip-dev libpng-dev libonig-dev
+    - docker-php-ext-install -j$(nproc) pdo_mysql mbstring bcmath zip gd
+    - curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
+
+composer:build:
+  stage: build
+  <<: *setup_php_env
+  script:
+    - composer validate --strict
+    - composer install --prefer-dist --no-progress --no-interaction --optimize-autoloader
+  artifacts:
+    paths:
+      - vendor/
+    expire_in: 1 day
+
+cs-fixer:check:
+  stage: lint
+  <<: *setup_php_env
+  needs:
+    - composer:build
+  script:
+    - composer cs-check
+
+phpstan:analyze:
+  stage: analyze
+  <<: *setup_php_env
+  needs:
+    - composer:build
+  script:
+    - composer phpstan
