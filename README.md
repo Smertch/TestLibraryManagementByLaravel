@@ -1,31 +1,35 @@
 # 📚 Library Management System
 
-A web application for managing library collections, authors, and book loan/return operations.  
-Built with the **Laravel** framework featuring **Blade** server-side rendering, **JavaScript / jQuery** client interactivity, **Bootstrap 5** styling, and a **MySQL** database.
+A modern, robust web application for managing library collections, authors, and book loan/return operations.  
+Built with **PHP 8.5** & **Laravel 11**, following clean architecture principles (Service Layer, DTOs, Backed Enums, Strict Typing), **Blade** server-side rendering, **JavaScript / jQuery** client interactivity, **Bootstrap 5** styling, and a **MySQL** database.
 
 ---
 
 ## 📋 Features Implemented According to Requirements
 
 ### 1. Book Management (`/books`)
-- **Book list** with pagination (10 records per page).
+- **Book list** with pagination (10 records per page) and empty state placeholder when no records exist.
 - **Create book** via modal dialog:
   - Fields: title, publication year, ISBN, author (select from list), number of copies.
-  - Strict input validation (ISBN uniqueness, valid publication year, valid author selection, copies count $\ge 1$).
+  - Strict input validation: ISBN uniqueness, author duplicate book check (`title` + `author_id`), valid publication year, valid author selection, copies count $\ge 1$.
 - **Edit book** via modal dialog with asynchronous data loading (AJAX).
-- **Delete book** with action confirmation and protection against deleting books with active loans.
+- **Delete book** with confirmation dialog and deletion protection:
+  - Deletion button is disabled with an informative Bootstrap tooltip if active loans exist (`Удалить нельзя: книга выдана (N шт.)`).
+  - Active loan count badge indicator (`N выд.`).
 
 ### 2. Author Management (`/authors`)
-- **Author list** with pagination and book count indicator.
+- **Author list** with pagination, book count indicator (`N шт.`), and empty state fallback.
 - **Interactive list of books per author** on the same page with expandable/collapsible accordion (SlideToggle / jQuery).
-- **Create and edit author** via modal dialog (first name, last name, name format validation).
-- **Delete author** with confirmation and restriction preventing deletion of authors who have associated books.
+- **Create and edit author** via modal dialog:
+  - First name and last name with Unicode name validation support (`\p{L}`).
+  - Duplicate author validation preventing identical first + last name combinations.
+- **Delete author** with confirmation and protection preventing deletion of authors who have associated books (with interactive tooltip).
 
 ### 3. Book Loans and Returns (`/loans`)
-- **Loan records list** with pagination and status badges (`Active`, `Overdue`, `Returned`).
+- **Loan records list** with pagination and typed status badges (`Active`, `Overdue`, `Returned`).
 - **"Issue Book" modal dialog**:
   - Book selection from available inventory with remaining copies indicator.
-  - Reader name (validated: minimum 3 characters) and planned return date (default: +14 days, validated against past/overdue dates).
+  - Reader name (validated: $\ge 3$ characters) and planned return date (default: +14 days, validated against past/overdue dates).
   - Copy limit control (prevents issuing a book if all copies are currently borrowed).
 - **Return Book**:
   - Executed via the "Return" button with mandatory user confirmation (`confirm`).
@@ -40,8 +44,24 @@ Built with the **Laravel** framework featuring **Blade** server-side rendering, 
 
 ### 4. User Interface and Experience
 - Responsive design based on **Bootstrap 5** and **Font Awesome** icons.
-- Notification alerts for successful operations and validation error messages for all forms.
-- Modal dialogs with state reset upon opening.
+- Bootstrap 5 tooltips on disabled action buttons explaining why an operation is restricted.
+- Toast-style alerts for successful operations and comprehensive validation error banners (both in the global layout and inside modal forms).
+- Automatic modal re-opening upon validation errors with highlighted invalid fields.
+- Graceful database exception handling with empty state views if database tables are not yet initialized.
+
+---
+
+## 🏛️ Architecture & Code Quality
+
+- **Clean Layered Architecture**:
+  - **Controllers**: Thin HTTP entry points with strict parameter and return type declarations.
+  - **Data Transfer Objects (DTOs)**: Readonly, strongly typed objects (`AuthorDTO`, `BookDTO`, `LoanDTO`, `LoanFilterDTO`) to transfer structured data between layers.
+  - **Service Layer**: Dedicated services (`AuthorService`, `BookService`, `LoanService`) containing all core domain logic.
+  - **Form Requests**: Encapsulated validation rules, custom error messages, and uniqueness checks.
+  - **Eloquent Models**: Type-casted attributes using Laravel 11 `casts(): array`, relationship definitions, query scopes, and PHPDoc annotations for full IDE/static analyzer support.
+  - **Backed Enums**: `LoanStatus` enum (backed integer) for type-safe loan state management.
+- **Strict Typing**: All classes use `declare(strict_types=1);` and explicit return/argument type hints.
+- **Static Analysis & Linting**: Verified with **Larastan (PHPStan Level 5)** and **PHP-CS-Fixer (PSR-12)**.
 
 ---
 
@@ -53,7 +73,7 @@ Built with the **Laravel** framework featuring **Blade** server-side rendering, 
 - **Web Server**: Nginx / Laravel built-in development server
 - **Frontend**: Blade, JavaScript, jQuery 3.7.1, Bootstrap 5.3.2, Font Awesome 6.5.0
 - **Static Analysis & Code Style**: PHPStan (Larastan Level 5), PHP-CS-Fixer (PSR-12)
-- **CI/CD**: GitLab CI (`.gitlab-ci.yml`)
+- **CI/CD**: GitLab CI (`.gitlab-ci.yml` — build, lint, analyze)
 - **Containerization**: Docker, Docker Compose
 
 ---
@@ -169,7 +189,7 @@ The project includes static analysis and code style checking tools:
 
 ```text
 TestLibraryManagementByLaravel/
-├── .gitlab-ci.yml                 # GitLab CI/CD pipeline configuration
+├── .gitlab-ci.yml                 # GitLab CI/CD pipeline (build, lint, analyze)
 ├── .php-cs-fixer.php              # PHP-CS-Fixer code formatting configuration
 ├── phpstan.neon                   # PHPStan/Larastan static analysis configuration
 ├── docker-compose.yml             # Docker services definition (app, nginx, mysql)
@@ -180,23 +200,32 @@ TestLibraryManagementByLaravel/
 │       ├── Dockerfile             # PHP 8.5-FPM build with extensions (pdo_mysql, mbstring, etc.)
 │       └── php.ini                # PHP runtime configuration
 ├── app/
+│   ├── DTO/                       # Data Transfer Objects
+│   │   ├── AuthorDTO.php          # Author payload DTO
+│   │   ├── BookDTO.php            # Book payload DTO
+│   │   ├── LoanDTO.php            # Book loan payload DTO
+│   │   └── LoanFilterDTO.php      # Loan filter criteria DTO
 │   ├── Enums/
-│   │   └── LoanStatus.php           # Backed integer enum for loan statuses (active, returned, overdue)
+│   │   └── LoanStatus.php         # Backed integer enum for loan statuses (active, returned, overdue)
 │   ├── Http/
 │   │   ├── Controllers/
 │   │   │   ├── AuthorController.php # Author management controller
 │   │   │   ├── BookController.php   # Book management controller
 │   │   │   └── LoanController.php   # Loan and book return controller
 │   │   └── Requests/
-│   │       ├── AuthorRequest.php    # Author creation/update validation
-│   │       ├── BookRequest.php      # Book creation/update validation
+│   │       ├── AuthorRequest.php    # Author creation/update validation & duplicate rules
+│   │       ├── BookRequest.php      # Book creation/update validation & duplicate rules
 │   │       └── LoanRequest.php      # Book loan issuance validation
 │   ├── Models/
-│   │   ├── Author.php               # Author model (hasMany books relation)
-│   │   ├── Book.php                 # Book model (belongsTo author, hasMany loans)
-│   │   └── Loan.php                 # Loan model (belongsTo book relation)
-│   └── Providers/
-│       └── AppServiceProvider.php   # Application service provider (Bootstrap pagination setup)
+│   │   ├── Author.php               # Author model (casts, relations, full_name accessor)
+│   │   ├── Book.php                 # Book model (casts, available_copies accessor, active loans)
+│   │   └── Loan.php                 # Loan model (casts, LoanStatus enum casting, overdue check)
+│   ├── Providers/
+│   │   └── AppServiceProvider.php   # Bootstrap 5 pagination & View Composers
+│   └── Services/                  # Business Logic Layer
+│       ├── AuthorService.php        # Author domain operations
+│       ├── BookService.php          # Book domain operations & loan constraints
+│       └── LoanService.php          # Loan issuance, returns, filtering & overdue handling
 ├── database/
 │   ├── migrations/
 │   │   ├── *_create_authors_table.php # Authors table (first_name, last_name)
@@ -204,23 +233,23 @@ TestLibraryManagementByLaravel/
 │   │   └── *_create_loans_table.php   # Loans table (reader_name, loan_date, due_date, status, FK book_id)
 │   └── seeders/
 │       ├── AuthorSeeder.php         # Authors seeder
-│       ├── BookSeeder.php           # Books seeder (50+ records)
+│       ├── BookSeeder.php           # Books seeder with realistic records
 │       ├── LoanSeeder.php           # Loans seeder with all statuses (active, returned, overdue)
 │       └── DatabaseSeeder.php       # Main database seeder
 ├── resources/
 │   └── views/
 │       ├── layouts/
-│       │   └── app.blade.php        # Main layout (navigation, alerts, Bootstrap, jQuery, Font Awesome)
+│       │   └── app.blade.php        # Main layout (navigation, alerts, tooltips, Bootstrap, jQuery)
 │       ├── home.blade.php           # Welcome/home page
 │       ├── authors/
-│       │   ├── index.blade.php      # Authors list with expandable book lists
-│       │   └── _modal.blade.php     # Author create/edit modal dialog
+│       │   ├── index.blade.php      # Authors list with expandable book lists & delete tooltips
+│       │   └── _modal.blade.php     # Author create/edit modal dialog with validation errors
 │       ├── books/
-│       │   ├── index.blade.php      # Books list with pagination and actions
-│       │   └── _modal.blade.php     # Book create/edit modal dialog
+│       │   ├── index.blade.php      # Books list with pagination, copy badges & delete tooltips
+│       │   └── _modal.blade.php     # Book create/edit modal dialog with validation errors
 │       └── loans/
-│           ├── index.blade.php      # Loans list, filter form, book returns
-│           └── _modal.blade.php     # Book loan creation modal dialog
+│           ├── index.blade.php      # Loans list, filter form, book returns & empty state
+│           └── _modal.blade.php     # Book loan creation modal dialog with validation errors
 └── routes/
     └── web.php                    # Application routes (CRUD endpoints for books, authors, loans)
 ```
